@@ -132,10 +132,12 @@ class EaglerMateApp:
             self.root.after(0, lambda: self._set_status(f"Groq conectada. Resposta: {answer}"))
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:500]
-            self.root.after(0, lambda: self._set_status(f"Erro HTTP {exc.code}: {detail}"))
+            status = f"Erro HTTP {exc.code}: {detail}"
+            self.root.after(0, lambda status=status: self._set_status(status))
         except Exception as exc:
             message = str(exc)
-            self.root.after(0, lambda: self._set_status(f"Falha ao conectar à Groq: {message}"))
+            status = f"Falha ao conectar à Groq: {message}"
+            self.root.after(0, lambda status=status: self._set_status(status))
         finally:
             self.root.after(0, lambda: self.test_button.configure(state="normal"))
 
