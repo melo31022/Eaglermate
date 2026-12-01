@@ -1,11 +1,17 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
+import time
 import urllib.error
 import urllib.request
+import webbrowser
 import tkinter as tk
 from tkinter import messagebox, ttk
+
+from .bridge import EaglerMateBridgeServer
+from .runtime import EaglerForgeRuntime
 
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -15,10 +21,18 @@ MODEL = "openai/gpt-oss-120b"
 class EaglerMateApp:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        self.root.title("EaglerMate")
-        self.root.geometry("620x470")
-        self.root.minsize(560, 430)
+        self.root.title("EaglerMate 1.0.0 Preview")
+        self.root.geometry("650x560")
+        self.root.minsize(590, 510)
         self.root.configure(bg="#101522")
+
+        self.bridge: EaglerMateBridgeServer | None = None
+        self.api_key_memory = ""
+        self.game_history: list[dict[str, str]] = []
+        self.game_chat_lock = threading.Lock()
+        self.last_game_reply_at = 0.0
+        self.welcome_sent = False
+        self.connecting = False
 
         style = ttk.Style()
         style.theme_use("clam")
@@ -51,11 +65,9 @@ class EaglerMateApp:
         self.key_entry = ttk.Entry(outer, textvariable=self.api_key, show="•")
         self.key_entry.pack(fill="x", pady=(6, 8))
 
-        ttk.Label(
-            outer,
-            text=f"Modelo: {MODEL}",
-            style="Muted.TLabel",
-        ).pack(anchor="w", pady=(0, 18))
+        ttk.Label(outer, text=f"Modelo: {MODEL}", style="Muted.TLabel").pack(
+            anchor="w", pady=(0, 16)
+        )
 
         actions = ttk.Frame(outer)
         actions.pack(fill="x")
@@ -69,32 +81,245 @@ class EaglerMateApp:
 
         self.connect_button = ttk.Button(
             actions,
-            text="CONECTAR AO MUNDO",
-            command=self.connection_notice,
+            text="CONECTAR",
+            command=self.connect_to_world,
         )
         self.connect_button.pack(side="left", padx=(10, 0))
 
+        self.disconnect_button = ttk.Button(
+            actions,
+            text="DESCONECTAR",
+            command=self.disconnect,
+            state="disabled",
+        )
+        self.disconnect_button.pack(side="left", padx=(10, 0))
+
         ttk.Separator(outer).pack(fill="x", pady=20)
         ttk.Label(outer, text="Status", style="Muted.TLabel").pack(anchor="w")
-        self.status = tk.StringVar(value="Aguardando configuração.")
-        ttk.Label(outer, textvariable=self.status, wraplength=550).pack(anchor="w", pady=(5, 0))
+        self.status = tk.StringVar(value="Aguardando código e API Key.")
+        ttk.Label(
+            outer,
+            textvariable=self.status,
+            wraplength=580,
+            justify="left",
+        ).pack(anchor="w", pady=(5, 0))
 
         ttk.Label(
             outer,
-            text="Protótipo inicial: o teste da Groq funciona; a conexão Shared Worlds ainda está em desenvolvimento.",
+            text=(
+                "O EaglerMate prepara um cliente local e inicia o Shared Worlds nativo "
+                "usando o código informado. A conexão de jogo usa os relays e WebRTC "
+                "do Eaglercraft; a ponte local não hospeda um servidor Minecraft."
+            ),
             style="Muted.TLabel",
-            wraplength=550,
+            wraplength=580,
+            justify="left",
         ).pack(anchor="w", side="bottom", pady=(18, 0))
 
-    def connection_notice(self) -> None:
+        self.root.protocol("WM_DELETE_WINDOW", self.close)
+
+    def connect_to_world(self) -> None:
         code = self.world_code.get().strip()
+        key = self.api_key.get().strip()
+
         if not code:
             messagebox.showwarning("EaglerMate", "Insira o código do Shared World.")
             return
-        messagebox.showinfo(
-            "Conexão em desenvolvimento",
-            "O código foi recebido. O cliente independente para Shared Worlds ainda está sendo desenvolvido; esta versão não entra no mundo.",
+        if not re.fullmatch(r"[A-Za-z0-9]{3,48}", code):
+            messagebox.showwarning(
+                "EaglerMate",
+                "O código do Shared World contém caracteres inválidos.",
+            )
+            return
+        if not key:
+            messagebox.showwarning("EaglerMate", "Insira sua Groq API Key.")
+            return
+        if self.connecting:
+            return
+        if self.bridge and self.bridge.running:
+            messagebox.showinfo("EaglerMate", "Já existe uma sessão local ativa.")
+            return
+
+        self.api_key_memory = key
+        self.game_history.clear()
+        self.welcome_sent = False
+        self.connecting = True
+        self.connect_button.configure(state="disabled")
+        self.test_button.configure(state="disabled")
+        self.status.set("Iniciando a preparação do cliente Eaglercraft...")
+        threading.Thread(
+            target=self._prepare_and_launch,
+            args=(code,),
+            name="EaglerMateConnect",
+            daemon=True,
+        ).start()
+
+    def _prepare_and_launch(self, code: str) -> None:
+        bridge: EaglerMateBridgeServer | None = None
+        try:
+            bridge = EaglerMateBridgeServer(
+                on_chat=self._on_game_chat,
+                on_status=self._on_bridge_status,
+            )
+            bridge.start()
+            self.bridge = bridge
+
+            runtime = EaglerForgeRuntime(progress=self._set_status_threadsafe)
+            client_path = runtime.prepare(bridge.mod_url, code)
+            bridge.set_client_html(client_path)
+
+            self._set_status_threadsafe("Abrindo o cliente Eaglercraft e entrando no Shared World...")
+            opened = webbrowser.open(bridge.client_url, new=1, autoraise=True)
+            if not opened:
+                raise RuntimeError(
+                    "Não foi possível abrir o navegador padrão. "
+                    f"Abra este endereço manualmente: {bridge.client_url}"
+                )
+
+            self.root.after(0, self._connection_started)
+        except Exception as exc:
+            if bridge is not None:
+                bridge.stop()
+            self.bridge = None
+            self.root.after(0, lambda message=str(exc): self._connection_failed(message))
+
+    def _connection_started(self) -> None:
+        self.connecting = False
+        self.connect_button.configure(state="disabled")
+        self.disconnect_button.configure(state="normal")
+        self.test_button.configure(state="normal")
+        self.status.set(
+            "Cliente aberto. O EaglerMate está tentando entrar no mundo pelo Shared Worlds."
         )
+
+    def _connection_failed(self, message: str) -> None:
+        self.connecting = False
+        self.connect_button.configure(state="normal")
+        self.disconnect_button.configure(state="disabled")
+        self.test_button.configure(state="normal")
+        self.status.set("Falha ao iniciar: " + message[:700])
+        messagebox.showerror("EaglerMate — falha ao conectar", message[:1800])
+
+    def _set_status_threadsafe(self, value: str) -> None:
+        try:
+            self.root.after(0, lambda: self.status.set(value))
+        except tk.TclError:
+            pass
+
+    def _on_bridge_status(self, value: str) -> None:
+        self._set_status_threadsafe(value)
+        if value == "EaglerMate entrou no mundo." and not self.welcome_sent:
+            self.welcome_sent = True
+            bridge = self.bridge
+            if bridge is not None:
+                bridge.send_chat("EaglerMate online! Use @EaglerMate para conversar comigo.")
+
+    def _on_game_chat(self, event: dict[str, object]) -> None:
+        raw_message = str(event.get("message", "")).strip()
+        visible_message = re.sub(r"\u00a7.", "", raw_message)
+        if "@eaglermate" not in visible_message.casefold():
+            return
+
+        current = time.monotonic()
+        if current - self.last_game_reply_at < 4:
+            return
+        if not self.game_chat_lock.acquire(blocking=False):
+            return
+        self.last_game_reply_at = current
+
+        state = event.get("state")
+        if not isinstance(state, dict):
+            state = {}
+        threading.Thread(
+            target=self._answer_game_chat,
+            args=(visible_message, state),
+            name="EaglerMateGroqChat",
+            daemon=True,
+        ).start()
+
+    def _answer_game_chat(self, message: str, state: dict[str, object]) -> None:
+        try:
+            key = self.api_key_memory
+            if not key:
+                return
+
+            clean_message = re.sub(r"@eaglermate", "", message, flags=re.IGNORECASE).strip()
+            if not clean_message:
+                clean_message = "Você está aí?"
+            world_context = json.dumps(state, ensure_ascii=False)[:4000]
+
+            system_prompt = (
+                "Você é EaglerMate, um companheiro que está dentro de um mundo "
+                "Minecraft EaglercraftX 1.8. Responda em português brasileiro, de "
+                "forma natural e curta, como uma mensagem de chat. Limite a resposta "
+                "a 180 caracteres. Use o estado do jogador como contexto, mas nunca "
+                "invente ações realizadas no jogo nem diga que se moveu, construiu "
+                "ou pegou itens se isso não ocorreu. O jogador precisa mencionar "
+                "@EaglerMate para receber uma resposta."
+            )
+            user_prompt = (
+                f"Estado atual recebido do cliente: {world_context}\n"
+                f"Mensagem recebida no chat: {clean_message}"
+            )
+            previous = self.game_history[-8:]
+            payload = {
+                "model": MODEL,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    *previous,
+                    {"role": "user", "content": user_prompt},
+                ],
+                "max_completion_tokens": 180,
+                "temperature": 0.7,
+            }
+            request = urllib.request.Request(
+                GROQ_URL,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "Authorization": f"Bearer {key}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "EaglerMate/1.0.0-preview",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(request, timeout=40) as response:
+                result = json.loads(response.read().decode("utf-8"))
+
+            answer = result["choices"][0]["message"]["content"]
+            if not isinstance(answer, str) or not answer.strip():
+                raise RuntimeError("A Groq retornou uma resposta vazia.")
+            answer = " ".join(answer.split()).strip()[:220]
+
+            self.game_history.extend([
+                {"role": "user", "content": clean_message[:500]},
+                {"role": "assistant", "content": answer},
+            ])
+            self.game_history = self.game_history[-12:]
+
+            bridge = self.bridge
+            if bridge is not None and bridge.running:
+                bridge.send_chat(answer)
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:400]
+            self._set_status_threadsafe(f"Groq retornou HTTP {exc.code}: {detail}")
+        except Exception as exc:
+            self._set_status_threadsafe(f"Erro ao responder no chat: {exc}")
+        finally:
+            self.game_chat_lock.release()
+
+    def disconnect(self) -> None:
+        bridge = self.bridge
+        self.bridge = None
+        if bridge is not None:
+            bridge.stop()
+        self.api_key_memory = ""
+        self.game_history.clear()
+        self.welcome_sent = False
+        self.connecting = False
+        self.connect_button.configure(state="normal")
+        self.disconnect_button.configure(state="disabled")
+        self.test_button.configure(state="normal")
+        self.status.set("Sessão encerrada.")
 
     def test_groq(self) -> None:
         key = self.api_key.get().strip()
@@ -121,7 +346,7 @@ class EaglerMateApp:
             headers={
                 "Authorization": f"Bearer {key}",
                 "Content-Type": "application/json",
-                "User-Agent": "EaglerMate/0.1.0",
+                "User-Agent": "EaglerMate/1.0.0-preview",
             },
             method="POST",
         )
@@ -129,20 +354,21 @@ class EaglerMateApp:
             with urllib.request.urlopen(request, timeout=30) as response:
                 result = json.loads(response.read().decode("utf-8"))
             answer = result["choices"][0]["message"]["content"]
-            self.root.after(0, lambda: self._set_status(f"Groq conectada. Resposta: {answer}"))
+            self._set_status_threadsafe(f"Groq conectada. Resposta: {answer}")
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:500]
-            status = f"Erro HTTP {exc.code}: {detail}"
-            self.root.after(0, lambda status=status: self._set_status(status))
+            self._set_status_threadsafe(f"Erro HTTP {exc.code}: {detail}")
         except Exception as exc:
-            message = str(exc)
-            status = f"Falha ao conectar à Groq: {message}"
-            self.root.after(0, lambda status=status: self._set_status(status))
+            self._set_status_threadsafe(f"Falha ao conectar à Groq: {exc}")
         finally:
-            self.root.after(0, lambda: self.test_button.configure(state="normal"))
+            try:
+                self.root.after(0, lambda: self.test_button.configure(state="normal"))
+            except tk.TclError:
+                pass
 
-    def _set_status(self, value: str) -> None:
-        self.status.set(value)
+    def close(self) -> None:
+        self.disconnect()
+        self.root.destroy()
 
 
 def main() -> None:
