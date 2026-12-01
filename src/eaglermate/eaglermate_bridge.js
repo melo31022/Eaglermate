@@ -9,6 +9,8 @@
   var bridgeBase = window.location.origin + "/bridge";
   var joinAttempts = 0;
   var joinStarted = false;
+  var profileConfigured = false;
+  var profileAttempts = 0;
   var lastStateAt = 0;
   var lastPollAt = 0;
   var busy = false;
@@ -111,7 +113,7 @@
   }
 
   function tryNativeSharedWorldJoin() {
-    if (joinStarted || !joinCode) return;
+    if (joinStarted || !joinCode || !profileConfigured) return;
     if (!window.ModAPI || !ModAPI.minecraft || !ModAPI.reflect || !ModAPI.util) return;
 
     joinAttempts += 1;
@@ -147,6 +149,7 @@
 
   function tick() {
     var now = Date.now();
+    if (!profileConfigured) configureBotProfile();
     if (!joinStarted && now - window.__eaglerMateLoadAt > 1500) {
       tryNativeSharedWorldJoin();
     }
@@ -203,21 +206,29 @@
   }
 
   function configureBotProfile() {
+    if (profileConfigured) return true;
+    profileAttempts += 1;
     try {
       var profileClass = ModAPI.reflect.getClassById(
         "net.lax1dude.eaglercraft.v1_8.profile.EaglerProfile"
       );
-      if (!profileClass || !profileClass.staticMethods) {
-        throw new Error("EaglerProfile não está disponível.");
+      if (!profileClass || !profileClass.staticMethods ||
+          !profileClass.staticMethods.setName || !profileClass.staticMethods.save) {
+        throw new Error("EaglerProfile ainda não está disponível.");
       }
       profileClass.staticMethods.setName.method(ModAPI.util.str("EaglerMate"));
       profileClass.staticMethods.save.method();
+      profileConfigured = true;
       sendEvent("profile", { name: "EaglerMate" });
       console.info("[EaglerMate] Perfil local configurado automaticamente como EaglerMate.");
+      return true;
     } catch (error) {
-      sendEvent("error", {
-        message: "Não foi possível configurar o perfil automático: " + String(error).slice(0, 220)
-      });
+      if (profileAttempts === 8) {
+        sendEvent("error", {
+          message: "Não foi possível configurar o perfil automático: " + String(error).slice(0, 220)
+        });
+      }
+      return false;
     }
   }
 
@@ -229,5 +240,5 @@
     tick();
   });
 
-  console.info("[EaglerMate] Ponte carregada. Entre no Shared World pelo menu Multiplayer.");
+  console.info("[EaglerMate] Ponte carregada. O cliente oculto preparará o perfil e entrará no Shared World automaticamente.");
 })();
