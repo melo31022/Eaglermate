@@ -1,0 +1,29 @@
+name: Keep main as the only branch
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  delete-merged-development-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete merged development branch
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const ref = "heads/dev/shared-world-connection";
+            try {
+              await github.rest.git.deleteRef({ owner, repo, ref });
+              core.info("Deleted dev/shared-world-connection");
+            } catch (error) {
+              if (error.status === 404) {
+                core.info("dev/shared-world-connection is already deleted");
+              } else {
+                throw error;
+              }
+            }
