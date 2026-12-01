@@ -14,7 +14,7 @@ EaglerMate is a desktop companion for **EaglercraftX 1.8 Shared Worlds**. It pre
 6. The bot profile is set automatically to `EaglerMate`; there is no manual local-profile setup.
 7. The hidden client uses Eaglercraft's native Shared Worlds flow, relays and WebRTC. Keep EaglerMate open while playing. The local bridge runs only on `127.0.0.1`; it is not a Minecraft server and does not host your world.
 
-The host should see **EaglerMate** as another player after the join succeeds. The separate client session is required for a real second player, but it runs headlessly in the background. If it does not appear, inspect the EaglerMate status and `headless-client.log` in the EaglerMate application data directory.
+The host should see **EaglerMate** as another player after the join succeeds. The separate client session is required for a real second player, but it runs headlessly in the background. If it does not appear, inspect the EaglerMate status and `%LOCALAPPDATA%\\EaglerMate\\headless-client.log` on Windows.
 
 ## Chat
 
@@ -41,7 +41,7 @@ The preview builds include a Node.js runtime and EaglerForge Injector so the pac
 
 ## Run from source
 
-Requirements: Python 3.11+, Node.js 22+ and npm.
+Requirements: Python 3.11+, Node.js 22+, npm, and Microsoft Edge, Brave or Chrome installed.
 
 ```powershell
 python -m pip install -e .
@@ -69,7 +69,7 @@ No external Minecraft server is created or required. Only join worlds when the o
 ## Security and privacy
 
 - The local bridge binds to `127.0.0.1` on a random port and uses a random session token.
-- The Groq API key and invite code are not written to the repository or app logs.
+- The Groq API key and invite code are not written to the repository or headless browser log.
 - Chat messages and player-state context are sent to Groq when the bot is mentioned.
 - Disconnecting closes the hidden browser process and local bridge, and clears the in-memory key and chat history.
 - Do not publish your invite code or Groq API key.
