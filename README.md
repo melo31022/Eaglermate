@@ -22,6 +22,17 @@ EaglerMate is a local AI companion for EaglercraftX 1.8. It joins a dedicated Ea
 
 The server and world data are stored in `%LOCALAPPDATA%\EaglerMate\server`.
 
+## Run EaglerMate from source
+
+Install Python 3.11+ and Node.js 22+ for Windows ARM64, then run from the repository root:
+
+```powershell
+python -m pip install -e .
+python launcher.py
+```
+
+Microsoft Edge, Brave, or Chrome must be installed because the bot uses a hidden browser client. The first connection downloads and prepares the Eaglercraft client and may take several minutes.
+
 ## Hardware notes
 
 The server package is Paper 1.12.2 with EaglerXServer compatibility. The bootstrap is pinned to upstream commit `aa9feab237068076786f8b6268d537c83491ca3c`. The Java heap is capped at 640 MB because the target notebook has 4 GB RAM. Close heavy programs before starting both the visible game client and the hidden bot client.
