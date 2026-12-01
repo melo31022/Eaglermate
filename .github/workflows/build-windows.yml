@@ -164,11 +164,13 @@ jobs:
             EaglerMate 1.0.0 Preview is ready for end-to-end testing.
 
             - Prepares a compatible EaglercraftX 1.8 client locally and injects EaglerForge ModAPI.
+            - Runs the second game session in an installed Chromium browser in headless mode; it does not open another visible Minecraft window.
+            - Sets the local bot profile to EaglerMate automatically; no manual profile or account setup is required.
             - Passes the entered invite code to the native Eaglercraft Shared Worlds connection screen.
             - Uses the client's normal relay discovery, WebRTC negotiation, and game login flow.
             - Exposes basic player state and Minecraft chat to EaglerMate through a token-protected loopback bridge.
             - Replies to chat messages that mention @EaglerMate using Groq openai/gpt-oss-120b.
-            - Bundles Node.js and EaglerForge Injector; the Eaglercraft client archive is downloaded on first use and verified by SHA-256.
+            - Bundles Node.js and EaglerForge Injector; the Eaglercraft client archive is downloaded on first use and verified by SHA-256. Requires Microsoft Edge, Brave or Chrome installed.
 
             **Testing note:** this build has passed automated packaging checks, but a real Shared World join and in-game conversation must still be confirmed by testing with a live host. Please report failures or relay compatibility issues before the stable 1.0.0 release.
 
