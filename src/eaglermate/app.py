@@ -34,6 +34,10 @@ class EaglerMateApp:
         self.last_game_reply_at = 0.0
         self.welcome_sent = False
         self.connecting = False
+        self.join_started_event = threading.Event()
+        self.join_failed_event = threading.Event()
+        self.join_failure_message = ""
+        self.join_event_lock = threading.Lock()
 
         style = ttk.Style()
         style.theme_use("clam")
@@ -145,6 +149,10 @@ class EaglerMateApp:
         self.game_history.clear()
         self.welcome_sent = False
         self.connecting = True
+        self.join_started_event.clear()
+        self.join_failed_event.clear()
+        with self.join_event_lock:
+            self.join_failure_message = ""
         self.connect_button.configure(state="disabled")
         self.test_button.configure(state="disabled")
         self.status.set("Preparando a sessão oculta do jogador EaglerMate...")
@@ -172,15 +180,28 @@ class EaglerMateApp:
             self._set_status_threadsafe("Iniciando o jogador em segundo plano, sem abrir outra janela...")
             client_process = launch_hidden_client(bridge.client_url)
             self.client_process = client_process
-            time.sleep(2.5)
+            deadline = time.monotonic() + 180
+            while not self.join_started_event.wait(timeout=0.25):
+                if self.join_failed_event.is_set():
+                    with self.join_event_lock:
+                        detail = self.join_failure_message
+                    raise RuntimeError(detail or "O cliente não conseguiu iniciar o Shared Worlds.")
+                if client_process.process.poll() is not None:
+                    details = client_process.error_text()
+                    raise RuntimeError(
+                        "O navegador oculto encerrou antes de iniciar a conexão. " +
+                        (details or "Verifique se Edge, Brave ou Chrome está atualizado.")
+                    )
+                if time.monotonic() >= deadline:
+                    details = client_process.error_text()
+                    raise RuntimeError(
+                        "O cliente Eaglercraft não confirmou a inicialização da tela nativa "
+                        "de Shared Worlds em até 3 minutos. " +
+                        (details or "Consulte o log local do EaglerMate.")
+                    )
+
             if client_process.process.poll() is not None:
-                details = client_process.error_text()
-                client_process.stop()
-                self.client_process = None
-                raise RuntimeError(
-                    "O navegador em segundo plano encerrou durante a inicialização. " +
-                    (details or "Verifique se há um navegador compatível instalado.")
-                )
+                raise RuntimeError("O navegador oculto encerrou durante a inicialização.")
 
             self.root.after(0, self._connection_started)
         except Exception as exc:
@@ -199,11 +220,13 @@ class EaglerMateApp:
         self.disconnect_button.configure(state="normal")
         self.test_button.configure(state="normal")
         self.status.set(
-            "Jogador oculto iniciado. EaglerMate está tentando entrar no Shared World."
+            "Cliente oculto carregado. A conexão nativa com o Shared World foi iniciada."
         )
 
     def _connection_failed(self, message: str) -> None:
         self.connecting = False
+        self.join_started_event.clear()
+        self.join_failed_event.clear()
         self.connect_button.configure(state="normal")
         self.disconnect_button.configure(state="disabled")
         self.test_button.configure(state="normal")
@@ -217,6 +240,18 @@ class EaglerMateApp:
             pass
 
     def _on_bridge_status(self, value: str) -> None:
+        if value == "Conectando ao Shared World pelo relay e WebRTC...":
+            self.join_started_event.set()
+        elif value.startswith((
+            "Falha ao conectar ao Shared World:",
+            "Não foi possível",
+            "Falha ao iniciar",
+            "O cliente não conseguiu",
+        )):
+            with self.join_event_lock:
+                self.join_failure_message = value
+            self.join_failed_event.set()
+
         self._set_status_threadsafe(value)
         if value == "EaglerMate entrou no mundo." and not self.welcome_sent:
             self.welcome_sent = True

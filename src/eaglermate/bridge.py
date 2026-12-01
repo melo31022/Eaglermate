@@ -235,6 +235,17 @@ class EaglerMateBridgeServer:
                     self._json(200, {"ok": True})
                     return
 
+                if kind == "join_failed":
+                    detail = event.get("message")
+                    message = str(detail or "A conexão com o Shared World falhou.")[:400]
+                    if bridge.on_status:
+                        try:
+                            bridge.on_status("Falha ao conectar ao Shared World: " + message)
+                        except Exception:
+                            pass
+                    self._json(200, {"ok": True})
+                    return
+
                 if kind == "error":
                     detail = event.get("message")
                     if bridge.on_status:

@@ -67,6 +67,7 @@ jobs:
           python -m compileall -q src launcher.py
           python -m unittest discover -s tests -v
           node --check src/eaglermate/eaglermate_bridge.js
+          node --test tests/eaglermate_bridge.test.cjs
 
       - name: Install build dependencies
         run: |
@@ -141,7 +142,7 @@ jobs:
 
   release:
     name: Publish GitHub preview release
-    if: github.ref == 'refs/heads/dev/v1.0.0-preview' || github.ref == 'refs/tags/v1.0.0-preview'
+    if: github.ref == 'refs/tags/v1.0.0-preview'
     needs: [build, source]
     runs-on: ubuntu-latest
     steps:

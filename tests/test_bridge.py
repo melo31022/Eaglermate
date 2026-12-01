@@ -67,6 +67,20 @@ class BridgeServerTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertIn("Perfil local EaglerMate configurado automaticamente.", self.statuses)
 
+    def test_join_failure_event_reports_a_clear_status(self) -> None:
+        path = "/bridge/event?token=" + self.bridge.token
+        self.post_json(
+            path,
+            {
+                "kind": "join_failed",
+                "message": "O relay não encontrou o Shared World.",
+            },
+        )
+        self.assertIn(
+            "Falha ao conectar ao Shared World: O relay não encontrou o Shared World.",
+            self.statuses,
+        )
+
     def test_chat_event_reaches_callback(self) -> None:
         path = "/bridge/event?token=" + self.bridge.token
         message = "Player: @EaglerMate oi"

@@ -11,6 +11,8 @@
   var joinStarted = false;
   var profileConfigured = false;
   var profileAttempts = 0;
+  var readySent = false;
+  var joinFailedSent = false;
   var lastStateAt = 0;
   var lastPollAt = 0;
   var busy = false;
@@ -147,16 +149,60 @@
     }
   }
 
+  function initializeClient() {
+    if (!profileConfigured) configureBotProfile();
+    if (profileConfigured && !readySent) {
+      installIncomingChatHook();
+      readySent = true;
+      sendEvent("ready");
+    }
+  }
+
+  function inspectJoinFailure() {
+    if (joinFailedSent || !joinStarted || !ModAPI.reflect) return;
+    var screen = safe(function () { return ModAPI.minecraft.currentScreen; }, null);
+    if (screen && typeof screen.getRef === "function") {
+      screen = safe(function () { return screen.getRef(); }, screen);
+    }
+    if (!screen) return;
+
+    var failures = [
+      {
+        id: "net.lax1dude.eaglercraft.v1_8.sp.gui.GuiScreenNoRelays",
+        message: "O relay não encontrou o Shared World. Confira o código e mantenha o mundo aberto."
+      },
+      {
+        id: "net.minecraft.client.gui.GuiDisconnected",
+        message: "O Eaglercraft foi desconectado antes de entrar no Shared World."
+      }
+    ];
+
+    for (var i = 0; i < failures.length; i += 1) {
+      var failure = failures[i];
+      var screenClass = safe(function () {
+        return ModAPI.reflect.getClassById(failure.id);
+      }, null);
+      if (screenClass && typeof screenClass.instanceOf === "function" &&
+          safe(function () { return screenClass.instanceOf(screen); }, false)) {
+        joinFailedSent = true;
+        sendEvent("join_failed", { message: failure.message });
+        return;
+      }
+    }
+  }
+
   function tick() {
     var now = Date.now();
-    if (!profileConfigured) configureBotProfile();
-    if (!joinStarted && now - window.__eaglerMateLoadAt > 1500) {
+    initializeClient();
+    if (!joinStarted && !joinFailedSent && now - window.__eaglerMateLoadAt > 1500) {
       tryNativeSharedWorldJoin();
     }
 
     if (now - lastStateAt >= 1500) {
       lastStateAt = now;
-      sendEvent("world", { state: readWorldState() });
+      var state = readWorldState();
+      sendEvent("world", { state: state });
+      if (!state.connected) inspectJoinFailure();
     }
 
     if (now - lastPollAt >= 500) {
@@ -234,9 +280,7 @@
 
   ModAPI.addEventListener("load", function () {
     window.__eaglerMateLoadAt = Date.now();
-    configureBotProfile();
-    installIncomingChatHook();
-    sendEvent("ready");
+    initializeClient();
     tick();
   });
 
