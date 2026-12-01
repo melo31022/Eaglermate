@@ -42,7 +42,7 @@ class EaglerMateBridgeServer:
 
     @property
     def client_url(self) -> str:
-        return f"{self.origin}/client"
+        return f"{self.origin}/client?token={self.token}"
 
     @property
     def mod_url(self) -> str:
@@ -178,10 +178,11 @@ class EaglerMateBridgeServer:
                         self._json(400, {"error": "Estado do mundo inválido."})
                         return
                     with bridge._lock:
+                        was_connected = bool(bridge._world_state.get("connected"))
                         bridge._world_state = state
-                    if bridge.on_status:
+                    if not was_connected and bool(state.get("connected")) and bridge.on_status:
                         try:
-                            bridge.on_status("Cliente Eaglercraft conectado à ponte local.")
+                            bridge.on_status("EaglerMate entrou no mundo.")
                         except Exception:
                             pass
                     self._json(200, {"ok": True})
@@ -210,7 +211,28 @@ class EaglerMateBridgeServer:
                 if kind == "ready":
                     if bridge.on_status:
                         try:
-                            bridge.on_status("Mod EaglerMate carregado no cliente.")
+                            bridge.on_status("Cliente pronto; iniciando Shared Worlds.")
+                        except Exception:
+                            pass
+                    self._json(200, {"ok": True})
+                    return
+
+                if kind == "connecting":
+                    if bridge.on_status:
+                        try:
+                            bridge.on_status("Conectando ao Shared World pelo relay e WebRTC...")
+                        except Exception:
+                            pass
+                    self._json(200, {"ok": True})
+                    return
+
+                if kind == "error":
+                    detail = event.get("message")
+                    if bridge.on_status:
+                        try:
+                            bridge.on_status(
+                                str(detail or "O cliente não conseguiu iniciar a conexão.")[:500]
+                            )
                         except Exception:
                             pass
                     self._json(200, {"ok": True})
