@@ -59,7 +59,7 @@
     return {
       connected: true,
       player: {
-        name: String(safe(function () { return player.getName(); }, "EaglerMate")),
+        name: safe(function () { return ModAPI.util.unstr(player.getName()); }, "EaglerMate"),
         x: position.x,
         y: position.y,
         z: position.z,
@@ -188,7 +188,7 @@
         try {
           var packet = ModAPI.util.wrap(args[1]).getCorrective();
           var component = packet.getChatComponent();
-          var message = component.getUnformattedText();
+          var message = ModAPI.util.unstr(component.getUnformattedText());
           if (message) sendEvent("chat", { message: String(message).slice(0, 500) });
         } catch (error) {
           console.warn("[EaglerMate] Não foi possível ler uma mensagem recebida.", error);
