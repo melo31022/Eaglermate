@@ -208,6 +208,15 @@ class EaglerMateBridgeServer:
                     self._json(200, {"ok": True})
                     return
 
+                if kind == "profile":
+                    if bridge.on_status:
+                        try:
+                            bridge.on_status("Perfil local EaglerMate configurado automaticamente.")
+                        except Exception:
+                            pass
+                    self._json(200, {"ok": True})
+                    return
+
                 if kind == "ready":
                     if bridge.on_status:
                         try:
