@@ -7,6 +7,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import urllib.request
 from pathlib import Path
 from typing import Callable
@@ -40,21 +41,29 @@ class EaglerForgeRuntime:
         self.session_path = self.directory / "EaglerMate_Client.html"
 
     @staticmethod
-    def _find_node_tools() -> tuple[str, str]:
+    def _find_node_tools() -> tuple[str, str, bool]:
+        bundle_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
+        node_name = "node.exe" if os.name == "nt" else "node"
+        bundled_node = bundle_root / "runtime" / "node" / node_name
+        bundled_cli = (
+            bundle_root / "runtime" / "eaglerforge" / "node_modules"
+            / "eaglerforgeinjector" / "cli.js"
+        )
+        if bundled_node.is_file() and bundled_cli.is_file():
+            return str(bundled_node), str(bundled_cli), True
+
         node = shutil.which("node") or shutil.which("node.exe")
         npx = shutil.which("npx") or shutil.which("npx.cmd")
         if not node:
             raise RuntimeError(
-                "O EaglerMate precisa do Node.js para preparar o cliente Eaglercraft. "
-                "Instale o Node.js LTS e abra o EaglerMate novamente: "
-                "https://nodejs.org/"
+                "Este pacote não contém o runtime Node.js e nenhum Node foi encontrado. "
+                "Reinstale o EaglerMate Preview ou instale Node.js LTS: https://nodejs.org/"
             )
         if not npx:
             raise RuntimeError(
-                "O Node.js foi encontrado, mas o npm/npx não está disponível no PATH. "
-                "Repare a instalação do Node.js e tente novamente."
+                "O Node.js foi encontrado, mas npm/npx não está disponível no PATH."
             )
-        return node, npx
+        return node, npx, False
 
     def _valid_source(self, path: Path) -> bool:
         if not path.is_file() or path.stat().st_size != CLIENT_SIZE:
@@ -105,27 +114,36 @@ class EaglerForgeRuntime:
                 pass
             raise
 
-    def _inject_modapi(self, node: str, npx: str) -> None:
+    def _inject_modapi(self, node: str, runner: str, bundled: bool) -> None:
         if self.injected_path.is_file() and self.injected_path.stat().st_size > 10_000_000:
             self.progress("Cliente com ModAPI já preparado.")
             return
 
         self.progress("Preparando o cliente com EaglerForge ModAPI...")
-        command = [
-            npx,
-            "--yes",
-            "--package",
-            INJECTOR_PACKAGE,
-            "efi",
-            str(self.source_path),
-            str(self.injected_path),
-            "/eaglerforge",
-        ]
+        if bundled:
+            command = [
+                node,
+                runner,
+                str(self.source_path),
+                str(self.injected_path),
+                "/eaglerforge",
+            ]
+        else:
+            command = [
+                runner,
+                "--yes",
+                "--package",
+                INJECTOR_PACKAGE,
+                "efi",
+                str(self.source_path),
+                str(self.injected_path),
+                "/eaglerforge",
+            ]
         environment = os.environ.copy()
         environment["NODE_OPTIONS"] = "--max-old-space-size=2048"
 
         try:
-            if os.name == "nt" and npx.lower().endswith((".cmd", ".bat")):
+            if not bundled and os.name == "nt" and runner.lower().endswith((".cmd", ".bat")):
                 rendered = subprocess.list2cmdline(command)
                 completed = subprocess.run(
                     rendered,
@@ -200,7 +218,7 @@ class EaglerForgeRuntime:
         return self.session_path
 
     def prepare(self, mod_url: str, join_code: str) -> Path:
-        node, npx = self._find_node_tools()
+        node, runner, bundled = self._find_node_tools()
         self._download_source()
-        self._inject_modapi(node, npx)
+        self._inject_modapi(node, runner, bundled)
         return self._make_session_client(mod_url, join_code)
