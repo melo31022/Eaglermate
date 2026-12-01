@@ -7,7 +7,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 
 class EaglerMateBridgeServer:
@@ -17,10 +17,12 @@ class EaglerMateBridgeServer:
         self,
         on_chat: Callable[[dict[str, Any]], None] | None = None,
         on_status: Callable[[str], None] | None = None,
+        server_address: str = "ws://127.0.0.1:25565/",
     ) -> None:
         self.token = secrets.token_urlsafe(32)
         self.on_chat = on_chat
         self.on_status = on_status
+        self.server_address = server_address
         self.client_html: Path | None = None
         self._lock = threading.RLock()
         self._commands: deque[dict[str, Any]] = deque(maxlen=64)
@@ -42,7 +44,8 @@ class EaglerMateBridgeServer:
 
     @property
     def client_url(self) -> str:
-        return f"{self.origin}/client?token={self.token}"
+        query = urlencode({"token": self.token, "server": self.server_address})
+        return f"{self.origin}/client?{query}"
 
     @property
     def mod_url(self) -> str:
