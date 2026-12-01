@@ -5,7 +5,10 @@
   window.__eaglerMateBridgeLoaded = true;
 
   var token = "__BRIDGE_TOKEN__";
+  var joinCode = String(window.__EAGLERMATE_JOIN_CODE__ || "").trim();
   var bridgeBase = window.location.origin + "/bridge";
+  var joinAttempts = 0;
+  var joinStarted = false;
   var lastStateAt = 0;
   var lastPollAt = 0;
   var busy = false;
@@ -107,8 +110,46 @@
       .finally(function () { busy = false; });
   }
 
+  function tryNativeSharedWorldJoin() {
+    if (joinStarted || !joinCode) return;
+    if (!window.ModAPI || !ModAPI.minecraft || !ModAPI.reflect || !ModAPI.util) return;
+
+    joinAttempts += 1;
+    try {
+      var screenClass = ModAPI.reflect.getClassById(
+        "net.lax1dude.eaglercraft.v1_8.sp.gui.GuiScreenLANConnecting"
+      );
+      var constructor = screenClass && screenClass.getConstructorByArgs("parent", "code");
+      if (typeof constructor !== "function") {
+        if (joinAttempts > 80) {
+          joinStarted = true;
+          sendEvent("error", { message: "Não foi possível localizar a tela nativa de Shared Worlds neste cliente." });
+        }
+        return;
+      }
+
+      var minecraft = ModAPI.minecraft;
+      var parent = safe(function () { return minecraft.currentScreen; }, null);
+      if (parent && typeof parent.getRef === "function") parent = parent.getRef();
+
+      var connectingScreen = new constructor(parent, ModAPI.util.str(joinCode));
+      minecraft.displayGuiScreen(connectingScreen);
+      joinStarted = true;
+      sendEvent("connecting");
+      console.info("[EaglerMate] Iniciando a conexão Shared Worlds nativa.");
+    } catch (error) {
+      if (joinAttempts > 80) {
+        joinStarted = true;
+        sendEvent("error", { message: "Falha ao iniciar a conexão Shared Worlds nativa: " + String(error).slice(0, 240) });
+      }
+    }
+  }
+
   function tick() {
     var now = Date.now();
+    if (!joinStarted && now - window.__eaglerMateLoadAt > 1500) {
+      tryNativeSharedWorldJoin();
+    }
 
     if (now - lastStateAt >= 1500) {
       lastStateAt = now;
@@ -136,6 +177,7 @@
   });
 
   ModAPI.addEventListener("load", function () {
+    window.__eaglerMateLoadAt = Date.now();
     sendEvent("ready");
     tick();
   });
