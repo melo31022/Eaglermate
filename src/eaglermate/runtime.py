@@ -188,7 +188,7 @@ class EaglerForgeRuntime:
         html = self.injected_path.read_text(encoding="utf-8", errors="strict")
         mod_options = (
             "window.eaglercraftXOpts = window.eaglercraftXOpts || {};\n"
-            "window.eaglercraftXOpts.noInitialModGui = true;\\n"
+            "window.eaglercraftXOpts.noInitialModGui = true;\n"
             "window.__EAGLERMATE_JOIN_CODE__ = " + json.dumps(join_code) + ";\n"
             "window.eaglercraftXOpts.relays = (window.eaglercraftXOpts.relays && window.eaglercraftXOpts.relays.length) ? window.eaglercraftXOpts.relays : ["
             '{"addr":"wss://relay.deev.is/","comment":"EaglerMate relay 1","primary":true},'
