@@ -1,14 +1,13 @@
-name: Build and release EaglerMate
+name: Build and release EaglerMate 1.0.0 Preview
 
 on:
   push:
     branches: [main, "dev/**"]
-    tags: ["v*"]
+    tags: ["v1.0.0-preview"]
   workflow_dispatch:
 
 permissions:
   contents: write
-  actions: read
 
 jobs:
   build:
@@ -54,13 +53,51 @@ jobs:
           python-version: "3.11"
           architecture: ${{ matrix.python_arch }}
 
+      - name: Set up bundled Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+          architecture: ${{ matrix.python_arch }}
+
+      - name: Validate Python sources and bridge
+        shell: bash
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m compileall -q src launcher.py
+          python -m unittest discover -s tests -v
+
       - name: Install build dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install pyinstaller .
 
+      - name: Bundle Node.js and EaglerForge Injector
+        shell: bash
+        run: |
+          mkdir -p runtime/node
+          if [[ "${RUNNER_OS}" == "Windows" ]]; then
+            cp "$(command -v node)" runtime/node/node.exe
+          else
+            cp "$(command -v node)" runtime/node/node
+            chmod +x runtime/node/node
+          fi
+          npm install --prefix runtime/eaglerforge --no-audit --no-fund eaglerforgeinjector@2.7.97
+          test -f runtime/eaglerforge/node_modules/eaglerforgeinjector/cli.js
+
       - name: Build executable
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name EaglerMate --paths src src/eaglermate/app.py
+        shell: bash
+        run: |
+          if [[ "${RUNNER_OS}" == "Windows" ]]; then
+            SEP=";"
+          else
+            SEP=":"
+          fi
+          pyinstaller --noconfirm --clean --onefile --windowed --name EaglerMate \
+            --paths src \
+            --add-data "src/eaglermate/eaglermate_bridge.js${SEP}eaglermate" \
+            --add-data "runtime${SEP}runtime" \
+            launcher.py
 
       - name: Prepare portable package
         shell: bash
@@ -68,10 +105,10 @@ jobs:
           mkdir -p package
           cp "dist/${{ matrix.output }}" "package/${{ matrix.output }}"
           cp README.md package/README.md
-          cp LICENSE package/LICENSE 2>/dev/null || true
+          cp THIRD_PARTY_NOTICES.md package/THIRD_PARTY_NOTICES.md
           cp "dist/${{ matrix.output }}" "${{ matrix.release_asset }}"
           cd package
-          if [[ "${{ runner.os }}" == "Windows" ]]; then
+          if [[ "${RUNNER_OS}" == "Windows" ]]; then
             7z a "../${{ matrix.artifact }}.zip" .
           else
             zip -r "../${{ matrix.artifact }}.zip" .
@@ -101,7 +138,7 @@ jobs:
 
   release:
     name: Publish GitHub preview release
-    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/dev/v1.0.0-preview' || github.ref == 'refs/tags/v1.0.0-preview'
     needs: [build, source]
     runs-on: ubuntu-latest
     steps:
@@ -114,43 +151,32 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0
+          tag_name: v1.0.0-preview
           target_commitish: ${{ github.sha }}
-          name: EaglerMate v0.1.0 Preview
+          name: EaglerMate v1.0.0 Preview
           prerelease: true
           make_latest: false
           generate_release_notes: true
           body: |
-            Experimental preview build for testing the desktop shell and Groq connection.
+            EaglerMate 1.0.0 Preview is ready for end-to-end testing.
 
-            **Shared Worlds connection is not implemented in this build.** The Connect button is not a working game connection yet. Do not treat this preview as a functioning bot.
+            - Prepares a compatible EaglercraftX 1.8 client locally and injects EaglerForge ModAPI.
+            - Passes the entered invite code to the native Eaglercraft Shared Worlds connection screen.
+            - Uses the client's normal relay discovery, WebRTC negotiation, and game login flow.
+            - Exposes basic player state and Minecraft chat to EaglerMate through a token-protected loopback bridge.
+            - Replies to chat messages that mention @EaglerMate using Groq openai/gpt-oss-120b.
+            - Bundles Node.js and EaglerForge Injector; the Eaglercraft client archive is downloaded on first use and verified by SHA-256.
 
-            Assets include standalone executables for Windows x64, Windows ARM64, Linux x64 and Linux ARM64, portable ZIP packages, and the complete source ZIP.
+            **Testing note:** this build has passed automated packaging checks, but a real Shared World join and in-game conversation must still be confirmed by testing with a live host. Please report failures or relay compatibility issues before the stable 1.0.0 release.
+
+            This application does not create or require a separate Minecraft game server.
           files: release-assets/*
 
   cleanup_merged_branch:
     name: Remove merged development branch
     if: github.ref == 'refs/heads/main'
-    needs: [build, source, release]
+    needs: [build, source]
     runs-on: ubuntu-latest
     steps:
-      - name: Delete merged branch
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            try {
-              await github.rest.git.deleteRef({
-                owner,
-                repo,
-                ref: "heads/dev/shared-world-connection"
-              });
-              core.info("Deleted dev/shared-world-connection");
-            } catch (error) {
-              if (error.status === 404) {
-                core.info("Development branch was already absent");
-              } else {
-                throw error;
-              }
-            }
+      - name: Skip automatic cleanup for this project
+        run: echo "No branch cleanup is required."
