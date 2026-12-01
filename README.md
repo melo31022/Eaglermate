@@ -1,56 +1,74 @@
 # EaglerMate
 
-Companion bot for EaglercraftX 1.8 Shared Worlds.
+Companion desktop app prototype for **EaglercraftX 1.8 Shared Worlds**, with Groq chat integration.
 
-**Current status: foundation prototype.** The desktop shell and Groq connectivity test are being built first. Joining a Shared World as an independent player is not implemented yet and will not be presented as working until it is verified against a real EaglercraftX 1.8 world.
+> **Preview status:** this build is for testing the desktop interface and Groq API connection. Joining a Shared World as a second player is **not implemented yet**. The Connect button does not establish a game session.
 
-## Target experience
+## Downloads
 
-1. Open `EaglerMate.exe`.
-2. Enter the Eaglercraft Shared World join code.
-3. Enter a Groq API key.
-4. Connect the bot and chat with it.
+The GitHub Releases page is intended to contain these files:
 
-Target model: `openai/gpt-oss-120b` through Groq.
+| File | Platform |
+|---|---|
+| `EaglerMate-Windows-ARM64.exe` | Windows ARM64 (Galaxy Book Go and similar devices) |
+| `EaglerMate-Windows-x64.exe` | Windows x64 |
+| `EaglerMate-Linux-ARM64` | Linux ARM64 |
+| `EaglerMate-Linux-x64` | Linux x64 |
+| `EaglerMate-Windows-ARM64.zip` | Windows ARM64 portable package |
+| `EaglerMate-Windows-x64.zip` | Windows x64 portable package |
+| `EaglerMate-Linux-ARM64.zip` | Linux ARM64 portable package |
+| `EaglerMate-Linux-x64.zip` | Linux x64 portable package |
+| `EaglerMate-Source.zip` | Complete source code |
 
-## Important technical note
+Open **Releases** on this repository to get the latest preview. Linux binaries may need executable permission before first launch.
 
-EaglercraftX 1.8 Shared Worlds use a relay-assisted peer connection. A join code is not a normal Minecraft server address. The relay/signalling and peer transport must be compatible with Eaglercraft's implementation. The project will validate this connection path before implementing gameplay automation.
+## Current functionality
 
-The intended approach is to reuse a compatible Eaglercraft client/runtime for the WebRTC and Eaglercraft-specific networking layer, then expose game actions to the local bot engine. A plain Mineflayer connection or a raw WebSocket connection is not sufficient.
+- Desktop interface built with Python and Tkinter.
+- Groq API connectivity test.
+- Target model: `openai/gpt-oss-120b`.
+- API key is held in memory for the current app session.
+- Automated builds for Windows x64, Windows ARM64, Linux x64 and Linux ARM64.
 
-## Development
+## Not implemented yet
 
-- Python 3.11+
-- Tkinter desktop interface
-- Groq API via its OpenAI-compatible HTTP endpoint
-- PyInstaller Windows executable build
+- Shared World code discovery through Eaglercraft relays.
+- WebRTC peer connection to the host's existing world.
+- EaglercraftX game-protocol handshake and player login.
+- Reading world/player state or sending in-game chat and movement.
 
-Run from source:
+A Shared World invite code is not a normal Minecraft server address. EaglercraftX uses relay-assisted signalling followed by a peer-to-peer WebRTC connection. A raw WebSocket, ordinary Minecraft Java socket, or Mineflayer connection cannot join this session.
+
+The real connection milestone must be tested against an unmodified EaglercraftX 1.8 client: the host must see EaglerMate as a second player in the already-running world. Until that test passes, this repository must not describe the bot as connected.
+
+## Run from source
+
+Requirements: Python 3.11 or newer.
 
 ```powershell
-py -3.11 -m pip install -r requirements.txt
-py -3.11 -m eaglermate
+python -m pip install -r requirements.txt
+python -m eaglermate
 ```
 
-## Build
+## Build locally
 
-GitHub Actions builds a Windows x64 executable. Windows on ARM devices can run x64 apps through Windows emulation. Native ARM64 packaging will be added after validating the available build toolchain.
+```powershell
+python -m pip install pyinstaller .
+pyinstaller --noconfirm --clean --onefile --windowed --name EaglerMate --paths src src/eaglermate/app.py
+```
+
+The executable is created in `dist/`.
 
 ## Security
 
-- Never commit API keys or Shared World join codes.
-- The prototype keeps credentials in memory and does not write them to the repository.
-- Only use worlds you own or have permission to join.
+- Do not commit Groq API keys or Shared World invite codes.
+- Do not share a private invite code publicly.
+- Only join worlds when the owner has invited you.
 
-## Roadmap
+## Project structure
 
-- [x] Initial desktop application shell
-- [x] Groq API connectivity test
-- [ ] EaglercraftX Shared Worlds protocol/relay compatibility spike
-- [ ] Independent player session
-- [ ] World state and inventory
-- [ ] Movement, item dropping, pickup and block interaction
-- [ ] Pathfinding, crafting and building
-- [ ] GPT-OSS tool-calling and companion personality
-- [ ] Windows release
+```
+src/eaglermate/       Desktop application
+docs/                 Networking and implementation notes
+.github/workflows/    Cross-platform build and preview release
+```
