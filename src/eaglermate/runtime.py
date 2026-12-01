@@ -163,11 +163,12 @@ class EaglerForgeRuntime:
                 "Não foi possível preparar o cliente Eaglercraft com ModAPI.\n" + detail
             )
 
-    def _make_session_client(self, mod_url: str) -> Path:
+    def _make_session_client(self, mod_url: str, join_code: str) -> Path:
         self.progress("Configurando a ponte do EaglerMate no cliente...")
         html = self.injected_path.read_text(encoding="utf-8", errors="strict")
         mod_options = (
             "window.eaglercraftXOpts = window.eaglercraftXOpts || {};\n"
+            "window.__EAGLERMATE_JOIN_CODE__ = " + json.dumps(join_code) + ";\n"
             "window.eaglercraftXOpts.relays = window.eaglercraftXOpts.relays || ["
             '{"addr":"wss://relay.deev.is/","comment":"EaglerMate relay 1","primary":true},'
             '{"addr":"wss://relay.lax1dude.net/","comment":"EaglerMate relay 2","primary":false},'
@@ -198,8 +199,8 @@ class EaglerForgeRuntime:
         self.session_path.write_text(html, encoding="utf-8", newline="\n")
         return self.session_path
 
-    def prepare(self, mod_url: str) -> Path:
+    def prepare(self, mod_url: str, join_code: str) -> Path:
         node, npx = self._find_node_tools()
         self._download_source()
         self._inject_modapi(node, npx)
-        return self._make_session_client(mod_url)
+        return self._make_session_client(mod_url, join_code)
