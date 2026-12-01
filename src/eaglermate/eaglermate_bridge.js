@@ -202,8 +202,28 @@
     }
   }
 
+  function configureBotProfile() {
+    try {
+      var profileClass = ModAPI.reflect.getClassById(
+        "net.lax1dude.eaglercraft.v1_8.profile.EaglerProfile"
+      );
+      if (!profileClass || !profileClass.staticMethods) {
+        throw new Error("EaglerProfile não está disponível.");
+      }
+      profileClass.staticMethods.setName.method(ModAPI.util.str("EaglerMate"));
+      profileClass.staticMethods.save.method();
+      sendEvent("profile", { name: "EaglerMate" });
+      console.info("[EaglerMate] Perfil local configurado automaticamente como EaglerMate.");
+    } catch (error) {
+      sendEvent("error", {
+        message: "Não foi possível configurar o perfil automático: " + String(error).slice(0, 220)
+      });
+    }
+  }
+
   ModAPI.addEventListener("load", function () {
     window.__eaglerMateLoadAt = Date.now();
+    configureBotProfile();
     installIncomingChatHook();
     sendEvent("ready");
     tick();
