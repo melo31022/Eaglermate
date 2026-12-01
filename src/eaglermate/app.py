@@ -10,8 +10,8 @@ import webbrowser
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from .bridge import EaglerMateBridgeServer
-from .runtime import EaglerForgeRuntime
+from eaglermate.bridge import EaglerMateBridgeServer
+from eaglermate.runtime import EaglerForgeRuntime
 
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
