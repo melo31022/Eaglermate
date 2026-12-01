@@ -6,11 +6,11 @@ import threading
 import time
 import urllib.error
 import urllib.request
-import webbrowser
 import tkinter as tk
 from tkinter import messagebox, ttk
 
 from eaglermate.bridge import EaglerMateBridgeServer
+from eaglermate.browser_host import HiddenClientProcess, launch_hidden_client
 from eaglermate.runtime import EaglerForgeRuntime
 
 
@@ -27,6 +27,7 @@ class EaglerMateApp:
         self.root.configure(bg="#101522")
 
         self.bridge: EaglerMateBridgeServer | None = None
+        self.client_process: HiddenClientProcess | None = None
         self.api_key_memory = ""
         self.game_history: list[dict[str, str]] = []
         self.game_chat_lock = threading.Lock()
@@ -107,9 +108,9 @@ class EaglerMateApp:
         ttk.Label(
             outer,
             text=(
-                "O EaglerMate prepara um cliente local e inicia o Shared Worlds nativo "
-                "usando o código informado. A conexão de jogo usa os relays e WebRTC "
-                "do Eaglercraft; a ponte local não hospeda um servidor Minecraft."
+                "O EaglerMate mantém um segundo jogador em segundo plano, sem abrir "
+                "outra janela do Minecraft e sem pedir a criação manual de perfil. "
+                "A conexão usa os relays e WebRTC nativos do Eaglercraft."
             ),
             style="Muted.TLabel",
             wraplength=580,
@@ -146,7 +147,7 @@ class EaglerMateApp:
         self.connecting = True
         self.connect_button.configure(state="disabled")
         self.test_button.configure(state="disabled")
-        self.status.set("Iniciando a preparação do cliente Eaglercraft...")
+        self.status.set("Preparando a sessão oculta do jogador EaglerMate...")
         threading.Thread(
             target=self._prepare_and_launch,
             args=(code,),
@@ -168,16 +169,25 @@ class EaglerMateApp:
             client_path = runtime.prepare(bridge.mod_url, code)
             bridge.set_client_html(client_path)
 
-            self._set_status_threadsafe("Abrindo o cliente Eaglercraft e entrando no Shared World...")
-            opened = webbrowser.open(bridge.client_url, new=1, autoraise=True)
-            if not opened:
+            self._set_status_threadsafe("Iniciando o jogador em segundo plano, sem abrir outra janela...")
+            client_process = launch_hidden_client(bridge.client_url)
+            self.client_process = client_process
+            time.sleep(2.5)
+            if client_process.process.poll() is not None:
+                details = client_process.error_text()
+                client_process.stop()
+                self.client_process = None
                 raise RuntimeError(
-                    "Não foi possível abrir o navegador padrão. "
-                    f"Abra este endereço manualmente: {bridge.client_url}"
+                    "O navegador em segundo plano encerrou durante a inicialização. " +
+                    (details or "Verifique se há um navegador compatível instalado.")
                 )
 
             self.root.after(0, self._connection_started)
         except Exception as exc:
+            process = self.client_process
+            self.client_process = None
+            if process is not None:
+                process.stop()
             if bridge is not None:
                 bridge.stop()
             self.bridge = None
@@ -189,7 +199,7 @@ class EaglerMateApp:
         self.disconnect_button.configure(state="normal")
         self.test_button.configure(state="normal")
         self.status.set(
-            "Cliente aberto. O EaglerMate está tentando entrar no mundo pelo Shared Worlds."
+            "Jogador oculto iniciado. EaglerMate está tentando entrar no Shared World."
         )
 
     def _connection_failed(self, message: str) -> None:
@@ -308,6 +318,10 @@ class EaglerMateApp:
             self.game_chat_lock.release()
 
     def disconnect(self) -> None:
+        process = self.client_process
+        self.client_process = None
+        if process is not None:
+            process.stop()
         bridge = self.bridge
         self.bridge = None
         if bridge is not None:
