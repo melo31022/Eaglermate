@@ -10,10 +10,11 @@ EaglerMate is a desktop companion for **EaglercraftX 1.8 Shared Worlds**. It pre
 2. Enter the Shared World invite code and your Groq API key.
 3. Click **CONECTAR**.
 4. On first run, EaglerMate downloads the compatible EaglercraftX client archive (about 72 MB), verifies its SHA-256, and prepares it with EaglerForge ModAPI. This can take a few minutes and requires internet access.
-5. Your browser opens the local game client directly (the initial EaglerForge Mod Manager is disabled). EaglerMate asks the native Eaglercraft Shared Worlds screen to join using the code you entered.
-6. Keep EaglerMate open while playing. The local bridge runs only on `127.0.0.1`; it is not a Minecraft server and does not host your world.
+5. EaglerMate starts its second game session in a hidden Chromium process (Microsoft Edge, Brave or Chrome). No second Minecraft window is opened.
+6. The bot profile is set automatically to `EaglerMate`; there is no manual local-profile setup.
+7. The hidden client uses Eaglercraft's native Shared Worlds flow, relays and WebRTC. Keep EaglerMate open while playing. The local bridge runs only on `127.0.0.1`; it is not a Minecraft server and does not host your world.
 
-The host should see **EaglerMate** as another player after the join succeeds. If it does not appear, the app status and browser console may show the failing step.
+The host should see **EaglerMate** as another player after the join succeeds. The separate client session is required for a real second player, but it runs headlessly in the background. If it does not appear, inspect the EaglerMate status and `headless-client.log` in the EaglerMate application data directory.
 
 ## Chat
 
@@ -53,7 +54,9 @@ On first connection, the source version uses `npx` to fetch the pinned EaglerFor
 
 - **EaglercraftX Shared Worlds:** performs relay discovery/signalling, WebRTC negotiation, game protocol, login and packet processing.
 - **EaglerForge ModAPI:** gives the companion controlled access to player state and chat events.
-- **Local bridge:** an ephemeral loopback-only HTTP service passes game state and chat commands between the browser client and desktop process.
+- **Hidden client host:** launches Microsoft Edge, Brave or Chrome in headless mode with an isolated bot profile. It does not open a visible game window.
+- **Automatic bot profile:** sets the Eaglercraft local username to `EaglerMate` during client startup; no account creation screen is required.
+- **Local bridge:** an ephemeral loopback-only HTTP service passes game state and chat commands between the hidden game client and desktop process.
 - **Groq:** generates brief chat replies. The API key remains in memory for the current application session.
 
 Default Shared Worlds relays are configured inside the client:
@@ -68,7 +71,7 @@ No external Minecraft server is created or required. Only join worlds when the o
 - The local bridge binds to `127.0.0.1` on a random port and uses a random session token.
 - The Groq API key and invite code are not written to the repository or app logs.
 - Chat messages and player-state context are sent to Groq when the bot is mentioned.
-- Disconnecting closes the local bridge and clears the in-memory key and chat history.
+- Disconnecting closes the hidden browser process and local bridge, and clears the in-memory key and chat history.
 - Do not publish your invite code or Groq API key.
 
 ## Third-party software
