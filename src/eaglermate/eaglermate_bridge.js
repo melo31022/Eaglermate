@@ -38,8 +38,8 @@
     ModAPI.require("player");
     ModAPI.require("world");
 
-    var player = ModAPI.player;
-    var world = ModAPI.world;
+    var player = safe(function () { return ModAPI.player.getCorrective(); }, ModAPI.player);
+    var world = safe(function () { return ModAPI.world.getCorrective(); }, ModAPI.world);
     if (!player || !world) {
       return { connected: false, runtime: "Aguardando jogador entrar no mundo" };
     }
