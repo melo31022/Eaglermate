@@ -169,7 +169,7 @@
     var failures = [
       {
         id: "net.lax1dude.eaglercraft.v1_8.sp.gui.GuiScreenNoRelays",
-        message: "O relay não encontrou o Shared World. Confira o código e mantenha o mundo aberto."
+        message: "O servidor não aceitou a conexão. Confira se ele está ligado e se o endereço está correto."
       },
       {
         id: "net.minecraft.client.gui.GuiDisconnected",
@@ -284,5 +284,5 @@
     tick();
   });
 
-  console.info("[EaglerMate] Ponte carregada. O cliente oculto preparará o perfil e entrará no Shared World automaticamente.");
+  console.info("[EaglerMate] Ponte carregada. O endereço do servidor foi informado pela URL de quick join.");
 })();
