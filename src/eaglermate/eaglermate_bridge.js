@@ -169,15 +169,42 @@
 
   ModAPI.addEventListener("update", tick);
 
-  ModAPI.addEventListener("packetchat", function (event) {
-    var message = safe(function () { return event.chat; }, "");
-    if (typeof message === "string" && message.trim()) {
-      sendEvent("chat", { message: message.slice(0, 500) });
+  function installIncomingChatHook() {
+    try {
+      var methodName = ModAPI.util.getMethodFromPackage(
+        "net.minecraft.client.network.NetHandlerPlayClient",
+        "handleChat"
+      );
+      var original = ModAPI.hooks.methods[methodName];
+      if (typeof original !== "function") {
+        sendEvent("error", {
+          message: "O cliente carregou, mas o hook de leitura do chat não foi encontrado."
+        });
+        return;
+      }
+
+      ModAPI.hooks.methods[methodName] = function () {
+        var args = Array.prototype.slice.call(arguments);
+        try {
+          var packet = ModAPI.util.wrap(args[1]).getCorrective();
+          var component = packet.getChatComponent();
+          var message = component.getUnformattedText();
+          if (message) sendEvent("chat", { message: String(message).slice(0, 500) });
+        } catch (error) {
+          console.warn("[EaglerMate] Não foi possível ler uma mensagem recebida.", error);
+        }
+        return original.apply(this, args);
+      };
+    } catch (error) {
+      sendEvent("error", {
+        message: "Falha ao instalar a leitura do chat: " + String(error).slice(0, 220)
+      });
     }
-  });
+  }
 
   ModAPI.addEventListener("load", function () {
     window.__eaglerMateLoadAt = Date.now();
+    installIncomingChatHook();
     sendEvent("ready");
     tick();
   });
