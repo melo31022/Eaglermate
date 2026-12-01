@@ -6,7 +6,7 @@ EaglerMate is a local AI companion for EaglercraftX 1.8. It joins a dedicated Ea
 
 ## Windows setup
 
-1. Install Java 17 or newer for Windows ARM64 and make sure `java -version` works in CMD.
+1. Install [Microsoft OpenJDK 17 for Windows ARM64](https://learn.microsoft.com/pt-br/java/openjdk/download) and make sure `java -version` works in CMD.
 2. Run the PowerShell setup script:
 
    ```powershell
