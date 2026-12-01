@@ -76,6 +76,16 @@ allow-flight=false
 "@
     Set-Content -Path (Join-Path $ServerDir "server.properties") -Value $properties -Encoding ASCII
 
+    # Este servidor e exclusivo do computador local; desative a autenticacao
+    # adicional por senha para que o bot possa entrar sem uma conta manual.
+    $PluginsDir = Join-Path $ServerDir "plugins"
+    if (Test-Path $PluginsDir) {
+        Get-ChildItem -Path $PluginsDir -Filter "*AuthMe*.jar" -File -ErrorAction SilentlyContinue |
+            ForEach-Object {
+                Rename-Item -Path $_.FullName -NewName ($_.Name + ".disabled") -Force
+            }
+    }
+
     $runBat = @"
 @echo off
 cd /d "%~dp0"
