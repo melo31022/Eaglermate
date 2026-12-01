@@ -82,8 +82,10 @@ jobs:
             cp "$(command -v node)" runtime/node/node
             chmod +x runtime/node/node
           fi
-          npm install --prefix runtime/eaglerforge --no-audit --no-fund eaglerforgeinjector@2.7.97
+          npm install --prefix runtime/eaglerforge --no-audit --no-fund eaglerforgeinjector@2.7.97 @xmldom/xmldom@0.9.8
           test -f runtime/eaglerforge/node_modules/eaglerforgeinjector/cli.js
+          test -f runtime/eaglerforge/node_modules/@xmldom/xmldom/package.json
+          node -e "require.resolve('@xmldom/xmldom', { paths: ['./runtime/eaglerforge/node_modules/eaglerforgeinjector'] })"
 
       - name: Build executable
         shell: bash
