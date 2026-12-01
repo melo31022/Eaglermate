@@ -134,6 +134,8 @@ class EaglerForgeRuntime:
                 "--yes",
                 "--package",
                 INJECTOR_PACKAGE,
+                "--package",
+                "@xmldom/xmldom@0.9.8",
                 "efi",
                 str(self.source_path),
                 str(self.injected_path),
