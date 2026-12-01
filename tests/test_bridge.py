@@ -61,6 +61,12 @@ class BridgeServerTests(unittest.TestCase):
         self.assertEqual(self.bridge.get_world_state(), state)
         self.assertEqual(self.statuses.count("EaglerMate entrou no mundo."), 1)
 
+    def test_profile_event_reports_automatic_setup(self) -> None:
+        path = "/bridge/event?token=" + self.bridge.token
+        result = self.post_json(path, {"kind": "profile", "name": "EaglerMate"})
+        self.assertTrue(result["ok"])
+        self.assertIn("Perfil local EaglerMate configurado automaticamente.", self.statuses)
+
     def test_chat_event_reaches_callback(self) -> None:
         path = "/bridge/event?token=" + self.bridge.token
         message = "Player: @EaglerMate oi"
