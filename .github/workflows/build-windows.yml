@@ -62,22 +62,20 @@ jobs:
       - name: Build executable
         run: pyinstaller --noconfirm --clean --onefile --windowed --name EaglerMate --paths src src/eaglermate/app.py
 
-      - name: Prepare portable package and release binary
+      - name: Prepare portable package
         shell: bash
         run: |
-          mkdir -p package release-assets
+          mkdir -p package
           cp "dist/${{ matrix.output }}" "package/${{ matrix.output }}"
-          cp "dist/${{ matrix.output }}" "release-assets/${{ matrix.release_asset }}"
           cp README.md package/README.md
           cp LICENSE package/LICENSE 2>/dev/null || true
+          cp "dist/${{ matrix.output }}" "${{ matrix.release_asset }}"
           cd package
           if [[ "${{ runner.os }}" == "Windows" ]]; then
             7z a "../${{ matrix.artifact }}.zip" .
           else
             zip -r "../${{ matrix.artifact }}.zip" .
           fi
-          cd ..
-          cp "${{ matrix.artifact }}.zip" release-assets/
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -85,7 +83,7 @@ jobs:
           name: ${{ matrix.artifact }}
           path: |
             ${{ matrix.artifact }}.zip
-            release-assets/${{ matrix.release_asset }}
+            ${{ matrix.release_asset }}
           if-no-files-found: error
 
   source:
