@@ -191,7 +191,7 @@ class EaglerMateApp:
                 if self.join_failed_event.is_set():
                     with self.join_event_lock:
                         detail = self.join_failure_message
-                    raise RuntimeError(detail or "O cliente não conseguiu iniciar o Shared Worlds.")
+                    raise RuntimeError(detail or "O cliente não conseguiu entrar no servidor.")
                 if client_process.process.poll() is not None:
                     details = client_process.error_text()
                     raise RuntimeError(
@@ -249,7 +249,7 @@ class EaglerMateApp:
         if value == "EaglerMate entrou no mundo.":
             self.join_started_event.set()
         elif value.startswith((
-            "Falha ao conectar ao Shared World:",
+            "Falha ao conectar ao servidor:",
             "Não foi possível",
             "Falha ao iniciar",
             "O cliente não conseguiu",
