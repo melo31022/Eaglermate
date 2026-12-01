@@ -142,7 +142,7 @@ class EaglerForgeRuntime:
                 "/eaglerforge",
             ]
         environment = os.environ.copy()
-        environment["NODE_OPTIONS"] = "--max-old-space-size=2048"
+        environment["NODE_OPTIONS"] = "--max-old-space-size=1024"
 
         try:
             if not bundled and os.name == "nt" and runner.lower().endswith((".cmd", ".bat")):
