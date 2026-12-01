@@ -1,1 +1,1 @@
-# Runtime: standard library only for the initial desktop prototype.
+# EaglerMate runtime uses the Python standard library.
