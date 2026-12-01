@@ -223,7 +223,7 @@ class EaglerMateBridgeServer:
                 if kind == "ready":
                     if bridge.on_status:
                         try:
-                            bridge.on_status("Cliente pronto; iniciando Shared Worlds.")
+                            bridge.on_status("Cliente Eaglercraft pronto; aguardando entrada no servidor.")
                         except Exception:
                             pass
                     self._json(200, {"ok": True})
@@ -232,7 +232,7 @@ class EaglerMateBridgeServer:
                 if kind == "connecting":
                     if bridge.on_status:
                         try:
-                            bridge.on_status("Conectando ao Shared World pelo relay e WebRTC...")
+                            bridge.on_status("Conectando ao servidor Eaglercraft...")
                         except Exception:
                             pass
                     self._json(200, {"ok": True})
@@ -240,10 +240,10 @@ class EaglerMateBridgeServer:
 
                 if kind == "join_failed":
                     detail = event.get("message")
-                    message = str(detail or "A conexão com o Shared World falhou.")[:400]
+                    message = str(detail or "A conexão com o servidor falhou.")[:400]
                     if bridge.on_status:
                         try:
-                            bridge.on_status("Falha ao conectar ao Shared World: " + message)
+                            bridge.on_status("Falha ao conectar ao servidor: " + message)
                         except Exception:
                             pass
                     self._json(200, {"ok": True})
