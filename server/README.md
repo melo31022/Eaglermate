@@ -14,7 +14,7 @@ Esta branch adapta o EaglerMate para entrar em um servidor Eaglercraft dedicado 
 
 Requisitos:
 - Windows 10/11 ARM64.
-- Java 17 ou superior (JDK ARM64).
+- [Microsoft OpenJDK 17 para Windows ARM64](https://learn.microsoft.com/pt-br/java/openjdk/download).
 - Conexao com a internet apenas durante o primeiro setup e para a API Groq.
 - Espaco livre para os arquivos do servidor e do mundo.
 
