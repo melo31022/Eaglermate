@@ -6,6 +6,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlparse
 import tkinter as tk
 from tkinter import messagebox, ttk
 
@@ -21,7 +22,7 @@ MODEL = "openai/gpt-oss-120b"
 class EaglerMateApp:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        self.root.title("EaglerMate 1.0.0 Preview")
+        self.root.title("EaglerMate — servidor local")
         self.root.geometry("650x560")
         self.root.minsize(590, 510)
         self.root.configure(bg="#101522")
@@ -60,10 +61,10 @@ class EaglerMateApp:
             style="Muted.TLabel",
         ).pack(anchor="w", pady=(2, 20))
 
-        ttk.Label(outer, text="Código do Shared World").pack(anchor="w")
-        self.world_code = tk.StringVar()
-        self.code_entry = ttk.Entry(outer, textvariable=self.world_code)
-        self.code_entry.pack(fill="x", pady=(6, 14))
+        ttk.Label(outer, text="Endereço do servidor Eaglercraft").pack(anchor="w")
+        self.server_address = tk.StringVar(value="ws://127.0.0.1:25565/")
+        self.server_entry = ttk.Entry(outer, textvariable=self.server_address)
+        self.server_entry.pack(fill="x", pady=(6, 14))
 
         ttk.Label(outer, text="Groq API Key").pack(anchor="w")
         self.api_key = tk.StringVar()
@@ -86,7 +87,7 @@ class EaglerMateApp:
 
         self.connect_button = ttk.Button(
             actions,
-            text="CONECTAR",
+            text="CONECTAR AO SERVIDOR",
             command=self.connect_to_world,
         )
         self.connect_button.pack(side="left", padx=(10, 0))
@@ -101,7 +102,7 @@ class EaglerMateApp:
 
         ttk.Separator(outer).pack(fill="x", pady=20)
         ttk.Label(outer, text="Status", style="Muted.TLabel").pack(anchor="w")
-        self.status = tk.StringVar(value="Aguardando código e API Key.")
+        self.status = tk.StringVar(value="Inicie o servidor local e informe o endereço.")
         ttk.Label(
             outer,
             textvariable=self.status,
@@ -112,9 +113,9 @@ class EaglerMateApp:
         ttk.Label(
             outer,
             text=(
-                "O EaglerMate mantém um segundo jogador em segundo plano, sem abrir "
-                "outra janela do Minecraft e sem pedir a criação manual de perfil. "
-                "A conexão usa os relays e WebRTC nativos do Eaglercraft."
+                "O EaglerMate entra no seu servidor Eaglercraft local como segundo "
+                "jogador, em um navegador oculto. Não usa Shared Worlds, relays ou "
+                "servidor externo. Endereço padrão: ws://127.0.0.1:25565/."
             ),
             style="Muted.TLabel",
             wraplength=580,
@@ -124,17 +125,21 @@ class EaglerMateApp:
         self.root.protocol("WM_DELETE_WINDOW", self.close)
 
     def connect_to_world(self) -> None:
-        code = self.world_code.get().strip()
+        server_address = self.server_address.get().strip()
         key = self.api_key.get().strip()
 
-        if not code:
-            messagebox.showwarning("EaglerMate", "Insira o código do Shared World.")
-            return
-        if not re.fullmatch(r"[A-Za-z0-9]{3,48}", code):
+        parsed = urlparse(server_address)
+        if parsed.scheme not in ("ws", "wss") or not parsed.hostname:
             messagebox.showwarning(
                 "EaglerMate",
-                "O código do Shared World contém caracteres inválidos.",
+                "Informe um endereço WebSocket válido, por exemplo ws://127.0.0.1:25565/.",
             )
+            return
+        try:
+            if parsed.port is not None and not 1 <= parsed.port <= 65535:
+                raise ValueError
+        except ValueError:
+            messagebox.showwarning("EaglerMate", "A porta do servidor é inválida.")
             return
         if not key:
             messagebox.showwarning("EaglerMate", "Insira sua Groq API Key.")
@@ -158,15 +163,16 @@ class EaglerMateApp:
         self.status.set("Preparando a sessão oculta do jogador EaglerMate...")
         threading.Thread(
             target=self._prepare_and_launch,
-            args=(code,),
+            args=(server_address,),
             name="EaglerMateConnect",
             daemon=True,
         ).start()
 
-    def _prepare_and_launch(self, code: str) -> None:
+    def _prepare_and_launch(self, server_address: str) -> None:
         bridge: EaglerMateBridgeServer | None = None
         try:
             bridge = EaglerMateBridgeServer(
+                server_address=server_address,
                 on_chat=self._on_game_chat,
                 on_status=self._on_bridge_status,
             )
@@ -174,7 +180,7 @@ class EaglerMateApp:
             self.bridge = bridge
 
             runtime = EaglerForgeRuntime(progress=self._set_status_threadsafe)
-            client_path = runtime.prepare(bridge.mod_url, code)
+            client_path = runtime.prepare(bridge.mod_url)
             bridge.set_client_html(client_path)
 
             self._set_status_threadsafe("Iniciando o jogador em segundo plano, sem abrir outra janela...")
@@ -195,8 +201,8 @@ class EaglerMateApp:
                 if time.monotonic() >= deadline:
                     details = client_process.error_text()
                     raise RuntimeError(
-                        "O cliente Eaglercraft não confirmou a inicialização da tela nativa "
-                        "de Shared Worlds em até 3 minutos. " +
+                        "O EaglerMate não entrou no servidor em até 3 minutos. "
+                        "Confirme se o servidor está ligado e se o endereço está correto. " +
                         (details or "Consulte o log local do EaglerMate.")
                     )
 
@@ -220,7 +226,7 @@ class EaglerMateApp:
         self.disconnect_button.configure(state="normal")
         self.test_button.configure(state="normal")
         self.status.set(
-            "Cliente oculto carregado. A conexão nativa com o Shared World foi iniciada."
+            "EaglerMate entrou no servidor local."
         )
 
     def _connection_failed(self, message: str) -> None:
@@ -240,7 +246,7 @@ class EaglerMateApp:
             pass
 
     def _on_bridge_status(self, value: str) -> None:
-        if value == "Conectando ao Shared World pelo relay e WebRTC...":
+        if value == "EaglerMate entrou no mundo.":
             self.join_started_event.set()
         elif value.startswith((
             "Falha ao conectar ao Shared World:",
