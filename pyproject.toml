@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eaglermate"
-version = "0.1.0"
+version = "1.0.0"
 description = "EaglercraftX Shared Worlds AI companion"
 requires-python = ">=3.11"
 dependencies = []
@@ -14,3 +14,6 @@ eaglermate = "eaglermate.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+eaglermate = ["*.js"]
