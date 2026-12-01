@@ -10,7 +10,7 @@ EaglerMate is a desktop companion for **EaglercraftX 1.8 Shared Worlds**. It pre
 2. Enter the Shared World invite code and your Groq API key.
 3. Click **CONECTAR**.
 4. On first run, EaglerMate downloads the compatible EaglercraftX client archive (about 72 MB), verifies its SHA-256, and prepares it with EaglerForge ModAPI. This can take a few minutes and requires internet access.
-5. Your browser opens the local game client. EaglerMate asks the native Eaglercraft Shared Worlds screen to join using the code you entered.
+5. Your browser opens the local game client directly (the initial EaglerForge Mod Manager is disabled). EaglerMate asks the native Eaglercraft Shared Worlds screen to join using the code you entered.
 6. Keep EaglerMate open while playing. The local bridge runs only on `127.0.0.1`; it is not a Minecraft server and does not host your world.
 
 The host should see **EaglerMate** as another player after the join succeeds. If it does not appear, the app status and browser console may show the failing step.
